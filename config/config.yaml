@@ -1,0 +1,89 @@
+# ============================================================
+# Weather ETL Pipeline Configuration
+# ============================================================
+
+pipeline:
+  name: "WeatherETL"
+  version: "1.0.0"
+  mode: "full"                    # full | extract-only | transform-only | load-only
+  retry_attempts: 3
+  retry_delay_seconds: 5
+
+# --- Extraction ---
+extract:
+  api:
+    base_url: "https://api.open-meteo.com/v1/forecast"
+    parameters:
+      latitude: 38.2527
+      longitude: -85.7585
+      hourly: "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,surface_pressure,cloud_cover"
+      temperature_unit: "fahrenheit"
+      wind_speed_unit: "mph"
+      precipitation_unit: "inch"
+      past_days: 7
+      forecast_days: 1
+    timeout_seconds: 30
+  csv:
+    input_path: "data/raw/historical_weather.csv"
+    encoding: "utf-8"
+    delimiter: ","
+
+# --- Transformation ---
+transform:
+  cleaning:
+    drop_full_duplicates: true
+    temperature_range: [-60, 135]    # °F — valid range
+    humidity_range: [0, 100]         # %
+    wind_speed_range: [0, 250]       # mph
+    precipitation_range: [0, 30]     # inches
+    null_threshold: 0.5              # drop rows with > 50 % nulls
+  enrichment:
+    compute_heat_index: true
+    compute_wind_chill: true
+    compute_comfort_index: true
+    classify_season: true
+    classify_conditions: true
+  aggregation:
+    periods: ["daily", "weekly", "monthly"]
+    statistics: ["mean", "min", "max", "std", "count"]
+
+# --- Validation ---
+validation:
+  completeness_threshold: 0.95       # 95 % non-null required
+  freshness_max_hours: 48            # data no older than 48 h
+  rules:
+    - name: "temperature_range"
+      column: "temperature_f"
+      min: -60
+      max: 135
+    - name: "humidity_range"
+      column: "humidity_pct"
+      min: 0
+      max: 100
+    - name: "wind_speed_range"
+      column: "wind_speed_mph"
+      min: 0
+      max: 250
+
+# --- Loading ---
+load:
+  sqlite:
+    database_path: "data/weather.db"
+    batch_size: 500
+    create_schema: true
+    schema_path: "data/schema/create_tables.sql"
+  csv_export:
+    output_dir: "data/processed"
+    filename_template: "weather_cleaned_{date}.csv"
+
+# --- Scheduling ---
+scheduler:
+  enabled: false
+  interval_minutes: 60
+  run_on_start: true
+
+# --- Monitoring ---
+monitoring:
+  metrics_file: "data/pipeline_metrics.json"
+  alert_on_failure: true
+  quality_score_threshold: 0.8
