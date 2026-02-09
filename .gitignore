@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Pipeline artifacts
+data/weather.db
+data/processed/*.csv
+data/pipeline_metrics.json
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
